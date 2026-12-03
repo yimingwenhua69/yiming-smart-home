@@ -1,0 +1,91 @@
+name: PowerAI original source build acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - powerai/original-import-20261204
+    paths:
+      - '.github/workflows/powerai-original-build.yml'
+permissions:
+  contents: read
+jobs:
+  original-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out isolated migration branch
+        uses: actions/checkout@v4
+      - name: Clone the original PowerAI website
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/sitepins/powerai-astro.git powerai-original
+          git -C powerai-original rev-parse HEAD | tee powerai-upstream-commit.txt
+          git -C powerai-original ls-files | wc -l | tee powerai-file-count.txt
+          test -f powerai-original/package.json
+          test -f powerai-original/src/pages/index.astro
+          test -f powerai-original/LICENSE
+      - name: Package original source without modifications
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C powerai-original archive --format=zip HEAD -o ../PowerAI-original-source.zip
+          test -s PowerAI-original-source.zip
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install original dependencies
+        working-directory: powerai-original
+        shell: bash
+        run: |
+          set -o pipefail
+          npm install --no-audit --no-fund 2>&1 | tee ../powerai-install.log
+      - name: Astro source validation
+        working-directory: powerai-original
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run check 2>&1 | tee ../powerai-check.log
+      - name: Original production build
+        working-directory: powerai-original
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ../powerai-build.log
+      - name: Verify the generated homepage
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s powerai-original/dist/index.html
+          find powerai-original/dist -type f | wc -l | tee powerai-dist-file-count.txt
+      - name: Upload original source snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerAI-original-source
+          path: |
+            PowerAI-original-source.zip
+            powerai-upstream-commit.txt
+            powerai-file-count.txt
+          if-no-files-found: warn
+      - name: Upload static website build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerAI-original-dist
+          path: powerai-original/dist/
+          if-no-files-found: error
+      - name: Upload build and verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerAI-build-reports
+          path: |
+            powerai-upstream-commit.txt
+            powerai-file-count.txt
+            powerai-dist-file-count.txt
+            powerai-install.log
+            powerai-check.log
+            powerai-build.log
+          if-no-files-found: warn
