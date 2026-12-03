@@ -47,6 +47,5 @@ jobs:
         with:
           name: PowerAI-browser-acceptance
           path: |
-            browser-evidence/
-            /tmp/powerai-http.log
-          if-no-files-found: warn
+            powerai-original/browser-evidence/
+          if-no-files-found: error
