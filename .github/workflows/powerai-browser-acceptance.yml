@@ -6,6 +6,7 @@ on:
       - powerai/original-import-20261204
     paths:
       - '.github/workflows/powerai-browser-acceptance.yml'
+      - '.github/powerai/**'
 permissions:
   contents: read
 jobs:
