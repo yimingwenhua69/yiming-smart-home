@@ -41,14 +41,14 @@ await test('mobile-navigation',mobile,async(p,notes)=>{
  await p.goto(base+'/',{waitUntil:'networkidle'});
  await p.locator('#menu-toggle').click();
  await p.locator('#nav-menu a[data-nav-url="/features"]').first().click();
- await p.waitForURL('**/features',{timeout:12000});
+ await p.waitForURL(url=>url.pathname.replace(/\/$/,'')==='/features',{timeout:12000});
  if(!(await p.locator('main h1').count()))throw Error('missing destination heading');
  notes.push('Home -> Features with rendered destination h1');
 });
 await test('desktop-navigation',desktop,async(p,notes)=>{
  await p.goto(base+'/',{waitUntil:'networkidle'});
  await p.locator('#nav-menu a[data-nav-url="/about"]').first().click();
- await p.waitForURL('**/about',{timeout:12000});
+ await p.waitForURL(url=>url.pathname.replace(/\/$/,'')==='/about',{timeout:12000});
  if(!(await p.locator('main h1').count()))throw Error('missing destination heading');
  notes.push('Home -> About with rendered destination h1');
 });
@@ -58,6 +58,7 @@ for(const view of [{name:'desktop',vp:desktop},{name:'mobile',vp:mobile}]){
   const faq=p.locator('[role="button"][aria-expanded]').filter({has:p.locator('h3')}).first();
   if(await faq.count()===0)throw Error('FAQ accordion missing');
   await faq.scrollIntoViewIfNeeded();
+  await p.waitForFunction(() => [...document.querySelectorAll('astro-island')].every(el=>!el.hasAttribute('ssr')), {timeout:12000});
   if(await faq.getAttribute('aria-expanded')!=='false')throw Error('FAQ unexpected initial state');
   await faq.click();
   if(await faq.getAttribute('aria-expanded')!=='true')throw Error('FAQ did not expand');
