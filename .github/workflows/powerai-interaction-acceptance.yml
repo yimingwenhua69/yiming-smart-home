@@ -6,6 +6,7 @@ on:
       - powerai/original-import-20261204
     paths:
       - '.github/workflows/powerai-interaction-acceptance.yml'
+      - '.github/powerai/interaction-acceptance.mjs'
 permissions:
   contents: read
 jobs:
