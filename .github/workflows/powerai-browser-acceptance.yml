@@ -1,0 +1,51 @@
+name: PowerAI browser acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - powerai/original-import-20261204
+    paths:
+      - '.github/workflows/powerai-browser-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  browser-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch and build unmodified upstream website
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/sitepins/powerai-astro.git powerai-original
+          cd powerai-original
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Install browser test runner
+        shell: bash
+        run: |
+          cd powerai-original
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Browser acceptance on desktop and mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 --directory powerai-original/dist >/tmp/powerai-http.log 2>&1 &
+          echo $! > /tmp/powerai-http.pid
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break || sleep 1; done
+          cd powerai-original
+          node ../.github/powerai/browser-acceptance.mjs
+      - name: Upload browser acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerAI-browser-acceptance
+          path: |
+            browser-evidence/
+            /tmp/powerai-http.log
+          if-no-files-found: warn
