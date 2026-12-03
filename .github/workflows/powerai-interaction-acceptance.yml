@@ -1,0 +1,43 @@
+name: PowerAI interaction acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - powerai/original-import-20261204
+    paths:
+      - '.github/workflows/powerai-interaction-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  interaction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch and build unchanged PowerAI
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/sitepins/powerai-astro.git powerai-original
+          cd powerai-original
+          npm install --no-audit --no-fund
+          npm run build
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Run real browser interaction tests
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 --directory powerai-original/dist >/tmp/powerai-interaction-http.log 2>&1 &
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break || sleep 1; done
+          cp .github/powerai/interaction-acceptance.mjs powerai-original/interaction-acceptance.mjs
+          cd powerai-original
+          node interaction-acceptance.mjs
+      - name: Publish interaction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerAI-interaction-evidence
+          path: powerai-original/interaction-evidence/
+          if-no-files-found: warn
